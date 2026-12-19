@@ -45,6 +45,20 @@ def page_url(base, page_param, page, limit_param, limit):
     return urllib.parse.urlunparse(parts._replace(query=urllib.parse.urlencode(query)))
 
 
+def clean(value):
+    # csv cells need plain text: lists like author_name came out as
+    # "['Justin Seitz', 'Tim Arnold']" before this
+    if value is None:
+        return ""
+    if isinstance(value, list):
+        return "; ".join(clean(v) for v in value)
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, str):
+        return value.strip()
+    return value
+
+
 def get_items(data, items_key):
     if isinstance(data, list):
         return data, None
@@ -88,12 +102,13 @@ def main():
                 item = {"value": item}
             key = item.get(args.id_field) if args.id_field else None
             if key is not None:
+                key = str(key)  # id can be a list on some apis, unhashable
                 if key in seen:
                     continue
                 seen.add(key)
             if not fields:
                 fields = list(item.keys())
-            rows.append({f: item.get(f, "") for f in fields})
+            rows.append({f: clean(item.get(f, "")) for f in fields})
             new += 1
         print(f"page {page}: {len(items)} items, {new} new (total so far {len(rows)})")
 
